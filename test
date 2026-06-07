@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFT Staking for Wix</title>
+    <!-- Thirdweb v5 SDK の読み込み -->
+    <script type="module">
+        import { createThirdwebClient, getContract, prepareContractCall, sendTransaction } from "https://esm.sh";
+        import { defineChain } from "https://esm.sh/chains";
+        import { createWallet } from "https://esm.sh/wallets";
+
+        // 【設定完了】ご提供いただいたClient IDをセットしました
+        const client = createThirdwebClient({
+            clientId: "b739c6354dd5fc483384dbdae90d3e55" 
+        });
+
+        // あなたのコントラクト情報
+        const contract = getContract({
+            client,
+            chain: defineChain(137), // Polygon
+            address: "0x16f91A7C9331c1A218DD83dE9E0edBC220cE4e1b"
+        });
+
+        let activeAccount = null;
+
+        // ウォレット接続処理
+        window.connectWallet = async function() {
+            const btn = document.getElementById("connectBtn");
+            btn.innerText = "接続中...";
+            try {
+                // MetaMaskウォレットの指定
+                const wallet = createWallet("io.metamask"); 
+                activeAccount = await wallet.connect({ 
+                    client,
+                    optionalSignatures: true
+                });
+                
+                document.getElementById("walletStatus").innerText = `接続完了: ${activeAccount.address.slice(0,6)}...${activeAccount.address.slice(-4)}`;
+                document.getElementById("stakeSection").style.display = "block";
+                btn.style.display = "none";
+            } catch (error) {
+                console.error(error);
+                btn.innerText = "ウォレットを接続する";
+                alert("接続に失敗しました。PCの通常ブラウザ（MetaMask導入済）で開いているか確認してください。 エラー: " + error.message);
+            }
+        }
+
+        // ステーキング実行処理
+        window.executeStake = async function() {
+            const tokenId = document.getElementById("tokenIdInput").value;
+            const amount = document.getElementById("amountInput").value;
+
+            if (!activeAccount) {
+                alert("先にウォレットを接続してください。");
+                return;
+            }
+            try {
+                document.getElementById("statusText").innerText = "トランザクションを送信中...";
+                
+                const transaction = prepareContractCall({
+                    contract,
+                    method: "function stake(uint256 _tokenId, uint64 _amount)",
+                    params: [BigInt(tokenId), BigInt(amount)]
+                });
+
+                const { transactionHash } = await sendTransaction({
+                    transaction,
+                    account: activeAccount
+                });
+
+                document.getElementById("statusText").innerText = `成功！ TxHash: ${transactionHash}`;
+                alert("ステーキングが完了しました！");
+            } catch (error) {
+                document.getElementById("statusText").innerText = "エラーが発生しました。";
+                alert("エラー: " + error.message);
+            }
+        }
+    </script>
+
+    <style>
+        .staking-container { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 20px; z-index: 9999; position: relative; }
+        .staking-card { background: #ffffff; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); max-width: 380px; margin: 40px auto; border: 1px solid #eaeaea; }
+        .w3-btn { background: #0052FF; color: white; border: none; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 10px; cursor: pointer; width: 100%; box-shadow: 0 4px 12px rgba(0,82,255,0.25); }
+        .w3-btn:hover { background: #0041CC; }
+        .w3-input { width: 100%; padding: 12px; margin: 8px 0 18px 0; border: 1px solid #cccccc; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
+        .status { margin-top: 15px; font-size: 14px; color: #555555; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="staking-container">
+    <div class="staking-card">
+        <h3 style="margin-top:0; color:#111; font-size:22px; margin-bottom:20px;">NFT STAKING</h3>
+        
+        <button id="connectBtn" class="w3-btn" onclick="connectWallet()">ウォレットを接続する</button>
+        <div id="walletStatus" class="status">ウォレット未接続</div>
+
+        <div id="stakeSection" style="display:none; margin-top:25px; border-top:1px solid #eeeeee; padding-top:25px;">
+            <div style="text-align:left; font-size:13px; font-weight:bold; color:#444;">NFT トークンID</div>
+            <input type="number" id="tokenIdInput" class="w3-input" placeholder="例: 1">
+            
+            <div style="text-align:left; font-size:13px; font-weight:bold; color:#444;">数量</div>
+            <input type="number" id="amountInput" class="w3-input" value="1">
+            
+            <button class="w3-btn" style="background:#00c853; box-shadow: 0 4px 12px rgba(0,200,83,0.25);" onclick="executeStake()">ステーキングを実行</button>
+        </div>
+
+        <div id="statusText" class="status" style="color:#0052FF;"></div>
+    </div>
+</div>
+
+</body>
+</html>
